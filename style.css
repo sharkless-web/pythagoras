@@ -313,3 +313,40 @@ body.high-contrast .btn-primary { background: #ffe600; color: #000; }
 body.high-contrast .source-badge, body.high-contrast .step-label { background: #000; color: #fff; border: 1px solid #fff; }
 body.high-contrast .market-tab.is-active, body.high-contrast .ranking-tab.is-active { background: #ffe600; color: #000; }
 body.high-contrast select { background-image: linear-gradient(45deg, transparent 50%, #fff 50%), linear-gradient(135deg, #fff 50%, transparent 50%); }
+
+/* ---------- Accessibility v2 (2026-12) ---------- */
+html[data-font-size="large"] { font-size: 20px; }
+html[data-font-size="xlarge"] { font-size: 24px; }
+html[data-font-size="large"] body, html[data-font-size="xlarge"] body { font-size: 1rem; }
+html[data-font-size="xlarge"] .main-content { grid-template-columns: minmax(0, 1fr); }
+html[data-font-size="xlarge"] #marketTools { grid-column: 1; grid-row: auto; position: static; max-height: none; }
+
+body.easy-mode .advanced { display: none !important; }
+
+.onboarding { grid-column: 1 / -1; margin-bottom: 20px; border: 2px solid var(--violet); background: var(--violet-soft); }
+.onboarding p { margin: 8px 0 14px; }
+
+.chart-explorer { cursor: default; }
+.chart-explorer:focus-visible, .chart-explorer:focus {
+  outline: 5px solid #ffb800; outline-offset: 4px; box-shadow: 0 0 0 9px rgba(255, 184, 0, .25);
+}
+.explorer-help { font-size: .9rem; color: var(--readout-muted); margin-bottom: 10px; }
+
+.table-wrap { max-height: 360px; overflow: auto; margin-top: 10px; }
+.candle-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.candle-table caption { text-align: left; font-weight: 600; padding: 6px 0; }
+.candle-table th, .candle-table td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: right; white-space: nowrap; }
+.candle-table th[scope="col"] { position: sticky; top: 0; background: var(--surface); text-align: right; }
+.candle-table td:nth-child(2) { text-align: left; }
+body.high-contrast .onboarding { background: #000; border-color: #ffe600; }
+body.high-contrast .candle-table th[scope="col"] { background: #000; }
+body.high-contrast .chart-explorer:focus { outline-color: #ffe600; }
+.main-content { grid-template-rows: repeat(7, auto) 1fr; }
+.onboarding { grid-row: 2; }
+#stockService { grid-row: 3; }
+#stockResults { grid-row: 4; }
+#playerControls { grid-row: 5; }
+.to-settings { grid-row: 6; }
+#supportTools { grid-row: 7; }
+#marketTools { grid-row: 3 / 9; }
+body.easy-mode .transport-controls { grid-template-columns: 2fr 1fr; }

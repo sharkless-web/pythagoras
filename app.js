@@ -97,7 +97,8 @@ const STOCK_SYMBOLS = {
 
 document.getElementById("loadStockBtn").addEventListener("click", () => loadStockData(false));
 document.getElementById("refreshStockBtn").addEventListener("click", () => loadStockData(false));
-document.getElementById("stockService").after(document.getElementById("marketTools"));
+// The market ranking (19 Tab stops) stays after the player in DOM order so keyboard and
+// screen-reader users reach the chart first; CSS grid still shows it in the right column.
 loadStockRankings();
 
 document.getElementById("readStockBtn").addEventListener("click", readStockSummary);
@@ -332,9 +333,11 @@ async function loadStockData(demo = false, background = false) {
         try { renderStockChart(stockCandles, payload.name, payload.currency); } catch (_) { announce("시각 차트 표시 실패. 음향과 탐색은 사용할 수 있습니다."); }
         await prepareStockAudio();
         if (background) seekToIndex(Math.min(oldPosition, stockCandles.length - 1), false);
-        else document.getElementById("playPauseBtn").focus();
+        else { document.getElementById("chartExplorer").focus(); playEarcon('success'); }
         const derived = ['5m','15m','60m'].includes(interval) ? ' (실제 1분봉 합산)' : '';
         status.innerText = `${payload.name}, ${INTERVAL_LABELS[interval]}${derived} ${stockData.length}개를 불러왔습니다. 공간음향을 재생할 수 있습니다.`;
+        renderCandleTable();
+        if (!background) speakText(`${payload.name} 차트 ${stockData.length}개 봉을 불러왔습니다. 차트 탐색기에 있습니다. 스페이스로 재생하고, 좌우 방향키로 한 봉씩 들어보세요. 도움말은 H 키입니다.`, false);
         document.getElementById('stockRefreshStatus').textContent = `${payload.source === 'tossinvest' ? '실데이터' : '샘플'} 마지막 확인 ${new Date().toLocaleTimeString('ko-KR')}. 최근 봉 ${formatTimestamp(payload.metrics.latest_timestamp, payload.interval === '1d')}. 실데이터는 1분마다 자동 확인합니다.`;
         lastStockRequest = {symbol, interval, count};
         document.getElementById('refreshStockBtn').disabled = false;
@@ -367,6 +370,7 @@ async function loadStockData(demo = false, background = false) {
         status.innerText = `차트를 불러오지 못했습니다. ${reason}`;
         console.error("[Chart load]", error.message);
         document.getElementById("loadStockBtn").focus();
+        playEarcon('error');
     } finally {
         if (!background) button.disabled = false;
         if (background) stockRefreshInProgress = false;
@@ -374,10 +378,9 @@ async function loadStockData(demo = false, background = false) {
     }
 }
 
+// "72,350원" reads naturally; "₩72,350" is announced as a currency symbol before the number.
 function formatPrice(value, currency) {
-    return new Intl.NumberFormat("ko-KR", {
-        style: "currency", currency, maximumFractionDigits: currency === "KRW" ? 0 : 2
-    }).format(value);
+    return formatSpokenPrice(value, currency);
 }
 
 function renderStockSummary(payload) {
@@ -914,7 +917,7 @@ async function rebuildActiveAudio(preservePosition = true, autoplay = false) {
 }
 function setPlayerControlsDisabled(disabled) {
     ['playPauseBtn','pauseBtn','restartBtn','slowerBtn','fasterBtn','stopBtn'].forEach(id => document.getElementById(id).disabled = disabled || !activeSeries);
-    ['previousSegmentBtn','nextSegmentBtn','announcePositionBtn','detailBtn','applyRangeBtn','readStockBtn'].forEach(id => document.getElementById(id).disabled = !activeSeries);
+    ['previousSegmentBtn','nextSegmentBtn','announcePositionBtn','detailBtn','applyRangeBtn','readStockBtn','trendBtn'].forEach(id => document.getElementById(id).disabled = !activeSeries);
 }
 function playSafely() {
     explicitlyStopped = false;
@@ -947,7 +950,11 @@ function seekToIndex(index, shouldAnnounce = false) {
     } else if (Number.isFinite(audio.duration)) {
         audio.currentTime = (bounded - playbackRange[0]) / Math.max(1, playbackRange[1] - playbackRange[0]) * audio.duration;
     } else pendingSeekIndex = bounded;
-    if (shouldAnnounce) announceCurrentPosition(false, false);
+    if (shouldAnnounce) {
+        const requested = Math.round(Number(index));
+        if (requested !== bounded) playEarcon('edge'); else playStepTone(bounded);
+        speakText(shortPointText(bounded, activeSeries.prices, activeSeries.currency), false);
+    }
 }
 function moveActiveSegment(direction) {
     seekToIndex(chartNavigator.currentIndex + direction * Math.max(1, Number(document.getElementById('segmentSize').value) || 10), true);
@@ -1008,7 +1015,7 @@ spatialAudio.addEventListener('loadedmetadata', () => {
 });
 spatialAudio.addEventListener('play', () => {
     document.getElementById('playbackState').textContent = '재생 중';
-    document.getElementById('playPauseBtn').textContent = '재생';
+    document.getElementById('playPauseBtn').textContent = '일시정지';
 });
 spatialAudio.addEventListener('pause', () => {
     document.getElementById('playbackState').textContent = explicitlyStopped ? '정지' : spatialAudio.ended ? '재생 완료' : '일시정지';
@@ -1016,7 +1023,7 @@ spatialAudio.addEventListener('pause', () => {
 });
 spatialAudio.addEventListener('ended', () => {
     if (document.getElementById('repeatRange').checked) { spatialAudio.currentTime = 0; playSafely(); }
-    else document.getElementById('playbackState').textContent = '재생 완료';
+    else { document.getElementById('playbackState').textContent = '재생 완료'; announce(`재생 완료. ${shortPointText(chartNavigator.currentIndex, activeSeries.prices, activeSeries.currency)}`); }
 });
 spatialAudio.addEventListener('timeupdate', () => {
     if (!audioReady || !activeSeries || !Number.isFinite(spatialAudio.duration) || spatialAudio.duration <= 0) return;
@@ -1043,7 +1050,7 @@ function stopAllAudio() {
 }
 function playAudio(id) { stopAllAudio(); const a = document.getElementById(id); if (a?.src) a.play().catch(() => announce('재생 버튼을 다시 눌러주세요.')); }
 const buttons = {
-    playPauseBtn: () => { if (audioReady) { cancelSpeech(); playSafely(); } }, pauseBtn: () => { explicitlyStopped = false; spatialAudio.pause(); }, restartBtn: restartActiveAudio,
+    playPauseBtn: playPauseActiveAudio, pauseBtn: () => { explicitlyStopped = false; spatialAudio.pause(); }, restartBtn: restartActiveAudio,
     previousSegmentBtn: () => moveActiveSegment(-1), nextSegmentBtn: () => moveActiveSegment(1),
     slowerBtn: () => changePlaybackSpeed(-1), fasterBtn: () => changePlaybackSpeed(1),
     announcePositionBtn: () => announceCurrentPosition(), detailBtn: () => announceCurrentPosition(true),
@@ -1068,7 +1075,11 @@ const SHORTCUTS = {
     '/': ['/: 종목 검색', () => document.getElementById('stockSearch').focus()],
     l: ['L: 입력 종목 조회', () => loadStockData(false)],
     i: ['I: 이미지 입력', () => { document.getElementById('supportTools').open = true; document.getElementById('imageInput').focus(); }],
-    a: ['A: 이미지 분석', () => { if (selectedImageFile) analyzeImage(); }]
+    a: ['A: 이미지 분석', () => { if (selectedImageFile) analyzeImage(); }],
+    t: ['T: 최근 추세 설명', () => readTrend()],
+    m: ['M: 최고 종가 봉으로 이동', () => seekToIndex(extremeIndex(activeSeries.prices, 'max'), true)],
+    n: ['N: 최저 종가 봉으로 이동', () => seekToIndex(extremeIndex(activeSeries.prices, 'min'), true)],
+    h: ['H: 단축키 도움말', () => speakText(spokenShortcutHelp())]
 };
 Object.values(SHORTCUTS).filter(([label]) => label).forEach(([label]) => { const li = document.createElement('li'); li.textContent = label; document.getElementById('shortcutHelp').append(li); });
 // Spoken form of each shortcut: symbols such as "/" and "[" are skipped or misread by
@@ -1095,10 +1106,15 @@ const SPOKEN_SHORTCUTS = [
     ['엘 키', '입력한 종목 조회'],
     ['아이 키', '그래프 이미지 입력'],
     ['에이 키', '그래프 이미지 분석'],
+    ['티 키', '현재 위치까지 최근 추세 설명'],
+    ['엠 키', '최고 종가 봉으로 이동'],
+    ['엔 키', '최저 종가 봉으로 이동'],
+    ['에이치 키', '단축키 도움말'],
 ];
 function spokenShortcutHelp() {
     const items = SPOKEN_SHORTCUTS.map(([key, action]) => `${key}, ${action}.`);
-    return `단축키 ${items.length}개를 안내합니다. 재생기에 초점이 있을 때 동작합니다. ${items.join(' ')}`;
+    const core = '핵심 키 다섯 개를 먼저 안내합니다. 스페이스 재생과 일시정지. 좌우 방향키 한 봉씩 이동. 티 키 추세. 피 키 현재 봉. 이스케이프 소리 정지.';
+    return `${core} 전체 단축키 ${items.length}개입니다. 차트 탐색기나 재생기 안에서 동작합니다. ${items.join(' ')}`;
 }
 document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
@@ -1107,7 +1123,7 @@ document.addEventListener('keydown', e => {
     if (!e.target.closest('#playerControls') || e.target.closest('input,select,textarea,[contenteditable=true]')) return;
     if ((key === ' ' || key === 'Enter') && e.target.closest('button,a,summary')) return;
     const shortcut = SHORTCUTS[key];
-    if (shortcut && activeSeries) { e.preventDefault(); if (!e.repeat || ['ArrowLeft','ArrowRight'].includes(key)) shortcut[1](); }
+    if (shortcut && (activeSeries || key === 'h')) { e.preventDefault(); if (!e.repeat || ['ArrowLeft','ArrowRight'].includes(key)) shortcut[1](); }
 });
 
 // ==========================================
@@ -1191,3 +1207,118 @@ setInterval(() => {
     if (window.speechSynthesis?.speaking) return;
     loadStockData(false, true);
 }, 60_000);
+
+
+// ==========================================
+// 접근성 개선 (2026-12): 쉬운 모드, 즉시 음향 피드백, 추세 설명, 데이터 표, 글자 크기, 첫 방문 안내
+// ==========================================
+let audioContext = null;
+function getAudioContext() {
+    if (!audioContext) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        audioContext = new Ctx();
+    }
+    if (audioContext.state === 'suspended') audioContext.resume();
+    return audioContext;
+}
+function playTone(frequency, gain, pan, duration = 0.16, type = null) {
+    const ctx = getAudioContext(); if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator(), amp = ctx.createGain();
+    const master = Number(document.getElementById('masterVolumeSlider').value);
+    osc.type = type || (['sine','triangle','square','sawtooth'].includes(document.getElementById('waveSelect').value) ? document.getElementById('waveSelect').value : 'sine');
+    osc.frequency.value = frequency;
+    amp.gain.setValueAtTime(0, now);
+    amp.gain.linearRampToValueAtTime(gain * master * 0.6, now + 0.012);
+    amp.gain.setValueAtTime(gain * master * 0.6, now + duration - 0.03);
+    amp.gain.linearRampToValueAtTime(0, now + duration);
+    let node = osc.connect(amp);
+    if (ctx.createStereoPanner) { const panner = ctx.createStereoPanner(); panner.pan.value = pan; node = amp.connect(panner); node.connect(ctx.destination); }
+    else amp.connect(ctx.destination);
+    osc.start(now); osc.stop(now + duration + 0.02);
+}
+/* One candle, heard immediately: same pitch/volume/pan rules as the full WAV. */
+function playStepTone(index) {
+    if (!activeSeries || !document.getElementById('stepSoundToggle').checked) return;
+    const s = getSpatialSettings();
+    const map = createToneMapper(activeSeries.prices, activeSeries.volumes, {
+        minFrequency: s.min_frequency, maxFrequency: s.max_frequency, minAmplitude: s.min_amplitude, maxAmplitude: s.max_amplitude
+    });
+    const t = map(index);
+    playTone(t.frequency, t.gain, t.pan);
+}
+/* Short non-speech cues: loading done (rising), error (low), chart edge (dull knock). */
+function playEarcon(kind) {
+    if (!document.getElementById('stepSoundToggle').checked) return;
+    if (kind === 'success') { playTone(523, 0.5, 0, 0.12, 'sine'); setTimeout(() => playTone(784, 0.5, 0, 0.18, 'sine'), 120); }
+    else if (kind === 'error') { playTone(196, 0.6, 0, 0.35, 'square'); }
+    else if (kind === 'edge') { playTone(110, 0.7, 0, 0.09, 'triangle'); }
+}
+function readTrend() {
+    if (!activeSeries) return;
+    const end = chartNavigator.currentIndex === 0 ? activeSeries.prices.length - 1 : chartNavigator.currentIndex;
+    const size = Math.max(2, Number(document.getElementById('segmentSize').value) || 10);
+    const start = chartNavigator.currentIndex === 0 ? 0 : Math.max(0, end - size + 1);
+    speakText(trendText(activeSeries.prices, start, end, activeSeries.currency));
+}
+document.getElementById('trendBtn').addEventListener('click', readTrend);
+
+function renderCandleTable() {
+    const body = document.getElementById('candleTableBody');
+    const candles = currentStockPayload?.candles || [];
+    const currency = currentStockPayload?.currency || 'KRW', daily = currentStockPayload?.interval === '1d';
+    document.getElementById('candleTableCaption').textContent = `${currentStockPayload?.name || ''} 봉 ${candles.length}개. 행 이동은 스크린리더 표 탐색 키를 사용하세요.`;
+    body.replaceChildren(...candles.map((c, i) => {
+        const tr = document.createElement('tr');
+        const prev = candles[i - 1];
+        const pct = prev ? (c.close / prev.close - 1) * 100 : null;
+        const cells = [i + 1, formatTimestamp(c.timestamp, daily), formatPrice(c.open, currency), formatPrice(c.high, currency), formatPrice(c.low, currency), formatPrice(c.close, currency),
+            pct == null ? '-' : `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`, `${Intl.NumberFormat('ko-KR').format(c.volume)}주`];
+        cells.forEach((value, k) => { const td = document.createElement(k === 0 ? 'th' : 'td'); if (k === 0) td.scope = 'row'; td.textContent = value; tr.append(td); });
+        return tr;
+    }));
+}
+
+// Preferences stay in this browser only; storage may be unavailable, so every access is guarded.
+function loadPref(key, fallback) { try { const v = localStorage.getItem(`pythagoras.${key}`); return v === null ? fallback : JSON.parse(v); } catch (_) { return fallback; } }
+function savePref(key, value) { try { localStorage.setItem(`pythagoras.${key}`, JSON.stringify(value)); } catch (_) {} }
+function setEasyMode(on) {
+    document.body.classList.toggle('easy-mode', on);
+    document.getElementById('easyModeToggle').checked = on;
+    savePref('easyMode', on);
+}
+window.__setEasy = setEasyMode;
+function setFontSize(size) {
+    document.documentElement.dataset.fontSize = size;
+    document.getElementById('fontSizeSelect').value = size;
+    savePref('fontSize', size);
+}
+document.getElementById('easyModeToggle').addEventListener('change', e => { setEasyMode(e.target.checked); announce(e.target.checked ? '쉬운 모드를 켰습니다. 핵심 버튼만 표시합니다.' : '쉬운 모드를 껐습니다. 고급 기능이 표시됩니다.'); });
+document.getElementById('fontSizeSelect').addEventListener('change', e => setFontSize(e.target.value));
+document.getElementById('stepSoundToggle').addEventListener('change', e => savePref('stepSound', e.target.checked));
+document.getElementById('speechToggle').addEventListener('change', e => savePref('autoSpeech', e.target.checked));
+
+const INTRO_TEXT = '피타고라스는 주식 차트를 소리로 들려줍니다. 가격이 높을수록 높은 음, 거래량이 많을수록 큰 소리, 시간은 왼쪽에서 오른쪽으로 흐릅니다. 사용 순서는 세 단계입니다. 첫째, 종목 이름을 입력하고 엔터로 고릅니다. 둘째, 차트 불러오기 버튼을 누릅니다. 셋째, 차트 탐색기에서 스페이스로 전체를 듣고, 좌우 방향키로 한 봉씩 들으며 가격을 확인합니다. 언제든 H 키로 도움말을 들을 수 있습니다.';
+function finishOnboarding(mode) {
+    savePref('onboarded', mode);
+    document.getElementById('onboarding').hidden = true;
+    document.getElementById('stockSearch').focus();
+}
+document.getElementById('useScreenReaderBtn').addEventListener('click', () => {
+    document.getElementById('speechToggle').checked = false; savePref('autoSpeech', false);
+    finishOnboarding('screenreader');
+    announce('스크린리더 모드로 설정했습니다. 자동 음성은 끄고 화면 텍스트로 안내합니다. 종목 검색 입력란입니다.');
+});
+document.getElementById('useVoiceGuideBtn').addEventListener('click', () => {
+    document.getElementById('speechToggle').checked = true; savePref('autoSpeech', true);
+    finishOnboarding('voice');
+    speakText('음성 안내 모드로 설정했습니다. 이동할 때마다 음성으로 알려드립니다. 지금은 종목 검색 입력란입니다. 종목 이름을 입력하세요.');
+});
+document.getElementById('hearIntroBtn').addEventListener('click', () => speakText(INTRO_TEXT));
+
+setEasyMode(loadPref('easyMode', true));
+setFontSize(loadPref('fontSize', 'normal'));
+document.getElementById('stepSoundToggle').checked = loadPref('stepSound', true);
+document.getElementById('speechToggle').checked = loadPref('autoSpeech', false);
+if (loadPref('onboarded', null)) document.getElementById('onboarding').hidden = true;

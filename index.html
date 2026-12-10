@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=20261023-summary">
+  <link rel="stylesheet" href="style.css?v=20261210-a11y">
   <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.3.1"></script>
@@ -23,6 +23,16 @@
       <h1>주식 차트를 귀로 읽습니다</h1>
       <p class="hero-lede">가격은 음높이, 거래량은 음량, 시간은 왼쪽에서 오른쪽으로 들립니다. 헤드폰을 쓰면 가장 잘 들립니다.</p>
     </header>
+
+    <section class="panel onboarding" id="onboarding" aria-labelledby="onboardingHeading">
+      <h2 id="onboardingHeading" tabindex="-1">처음 오셨나요?</h2>
+      <p>스크린리더를 쓰고 있는지 알려주시면 음성 안내 방식을 맞춰 드립니다. 나중에 설정에서 바꿀 수 있습니다.</p>
+      <div class="button-row">
+        <button class="btn-primary" id="useScreenReaderBtn" type="button">스크린리더를 사용합니다</button>
+        <button class="btn-secondary" id="useVoiceGuideBtn" type="button">스크린리더 없이 음성 안내 받기</button>
+        <button class="btn-quiet" id="hearIntroBtn" type="button">사용법 듣기</button>
+      </div>
+    </section>
 
     <section class="panel stock-panel" id="stockService" aria-labelledby="stockHeading">
       <div class="section-head">
@@ -72,18 +82,20 @@
       <p class="chart-help">빨간 캔들은 상승, 파란 캔들은 하락입니다. 정확한 값은 아래 재생기에서 확인할 수 있습니다.</p>
     </section>
 
-    <section class="panel player-panel" id="playerControls" tabindex="0" aria-describedby="navigationHelp" aria-labelledby="playerHeading">
+    <section class="panel player-panel" id="playerControls" aria-labelledby="playerHeading">
       <div class="section-head">
         <h2 id="playerHeading"><span class="step-label">3</span>듣고 탐색하기</h2>
         <div class="playback-state">
-          <strong id="playbackState" role="status" aria-live="polite">정지</strong>
+          <strong id="playbackState">정지</strong>
           <span id="speedState">속도 1배</span>
         </div>
       </div>
       <p id="activeSeriesLabel" class="series-label">종목을 고르고 차트를 불러오세요.</p>
       <audio id="spatialAudio" preload="metadata" aria-label="주식 차트 공간음향"></audio>
 
-      <div class="readout">
+      <div class="readout chart-explorer" id="chartExplorer" role="application" tabindex="0"
+           aria-roledescription="소리 차트 탐색기" aria-label="차트 탐색기" aria-describedby="explorerHelp">
+        <p id="explorerHelp" class="explorer-help">여기에 초점을 두고 키를 누르세요. 스페이스 재생, 좌우 방향키 한 봉씩 듣기, T 추세, H 도움말.</p>
         <div class="readout-top">
           <span class="readout-label" aria-hidden="true">현재 봉</span>
           <span id="currentPosition">위치 정보 없음</span>
@@ -95,18 +107,19 @@
       </div>
 
       <div class="transport-controls" role="group" aria-label="공간음향 재생 컨트롤">
-        <button class="btn-primary btn-play" id="playPauseBtn" type="button" disabled aria-label="공간음향 재생">재생</button>
-        <button class="btn-secondary" id="pauseBtn" type="button" disabled>일시정지</button>
+        <button class="btn-primary btn-play" id="playPauseBtn" type="button" disabled>재생</button>
+        <button class="btn-secondary advanced" id="pauseBtn" type="button" disabled>일시정지</button>
         <button class="btn-secondary" id="stopBtn" type="button" disabled>정지</button>
       </div>
       <div class="button-row nav-row">
-        <button class="btn-quiet" id="restartBtn" type="button" disabled>처음부터</button>
-        <button class="btn-quiet" id="previousSegmentBtn" type="button" disabled>이전 구간</button>
-        <button class="btn-quiet" id="nextSegmentBtn" type="button" disabled>다음 구간</button>
+        <button class="btn-quiet" id="trendBtn" type="button" disabled>추세 듣기</button>
         <button class="btn-quiet" id="announcePositionBtn" type="button" disabled>현재 위치 읽기</button>
-        <button class="btn-quiet" id="detailBtn" type="button" disabled>현재 봉 상세정보</button>
+        <button class="btn-quiet advanced" id="detailBtn" type="button" disabled>현재 봉 상세정보</button>
+        <button class="btn-quiet advanced" id="restartBtn" type="button" disabled>처음부터</button>
+        <button class="btn-quiet advanced" id="previousSegmentBtn" type="button" disabled>이전 구간</button>
+        <button class="btn-quiet advanced" id="nextSegmentBtn" type="button" disabled>다음 구간</button>
       </div>
-      <p id="navigationHelp" class="field-help">재생기에 초점을 두면 Space로 재생하고 ←→로 봉을 하나씩 이동합니다. O는 전체 요약, P는 현재 봉, D는 상세 수치를 읽습니다.</p>
+      <p id="navigationHelp" class="field-help">탐색기에 초점을 두면 스크린리더가 키를 가로채지 않습니다. Space 재생·일시정지, ←→ 한 봉씩 소리와 함께 이동, M 최고 종가, N 최저 종가, T 추세, P 현재 봉, D 상세, O 전체 요약, H 도움말.</p>
 
       <div class="description-box">
         <div class="description-head">
@@ -117,7 +130,17 @@
         <p class="timestamp" id="stockTimestamp"></p>
       </div>
 
-      <details class="range-details"><summary>구간 재생 및 반복</summary>
+      <details class="range-details" id="dataTableDetails"><summary>데이터 표로 보기</summary>
+        <div class="table-wrap">
+          <table class="candle-table">
+            <caption id="candleTableCaption">불러온 봉 데이터</caption>
+            <thead><tr><th scope="col">번호</th><th scope="col">시각</th><th scope="col">시가</th><th scope="col">고가</th><th scope="col">저가</th><th scope="col">종가</th><th scope="col">전 봉 대비</th><th scope="col">거래량</th></tr></thead>
+            <tbody id="candleTableBody"><tr><td colspan="8">차트를 불러오면 표가 채워집니다.</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="range-details advanced"><summary>구간 재생 및 반복</summary>
         <fieldset><legend class="sr-only">재생할 구간</legend>
           <div class="stock-controls range-controls">
             <label>재생 범위<select id="rangeMode"><option value="full">전체</option><option value="current">현재부터 끝까지</option><option value="previous">이전 N개 봉</option><option value="next">다음 N개 봉</option><option value="custom">직접 선택</option></select></label>
@@ -165,9 +188,10 @@
         <div class="ranking-columns" aria-hidden="true"><span>종목</span><span>현재가</span><span>등락률</span><span id="rankingMetricHeading">거래대금</span></div>
         <ol id="rankingList" class="ranking-list" aria-label="주식 종목 순위"></ol>
       </section>
+
     </section>
 
-    <details class="panel helper-panel" id="supportTools">
+    <details class="panel helper-panel advanced" id="supportTools">
       <summary>보조 도구: 그래프 이미지 분석</summary>
       <p>기사나 발표 자료에 실린 선 그래프 또는 캔들 차트 이미지를 분석해 소리로 들려줍니다.</p>
       <div class="section-head"><h2>그래프 이미지 분석</h2><button class="btn-quiet" id="resetSelectionBtn" type="button">영역 초기화</button></div>
@@ -198,15 +222,20 @@
       <nav aria-label="페이지 영역">
         <a href="#stockSearch">종목 검색으로 돌아가기</a>
         <a href="#playerControls">재생기로 돌아가기</a>
-        <a href="#supportTools">그래프 이미지 분석</a>
+        <a href="#supportTools" class="advanced">그래프 이미지 분석</a>
       </nav>
     </div>
 
     <section class="control-group">
       <h3>접근성</h3>
+      <label class="check"><input id="easyModeToggle" type="checkbox" checked> 쉬운 모드 (핵심 버튼만 표시)</label>
+      <p class="field-help">끄면 구간 반복, 속도 버튼, 그래프 이미지 분석 같은 고급 기능이 나타납니다.</p>
+      <label class="check"><input id="stepSoundToggle" type="checkbox" checked> 봉을 옮길 때 짧은 소리 들려주기</label>
       <label class="check"><input id="speechToggle" type="checkbox"> 탐색 시 자동 음성 안내</label>
       <p class="field-help">꺼져 있어도 읽기 버튼은 음성으로 안내합니다. 스크린리더용 텍스트는 항상 제공됩니다.</p>
       <label class="check"><input type="checkbox" id="contrastToggle"> 고대비 모드</label>
+      <label for="fontSizeSelect">글자 크기</label>
+      <select id="fontSizeSelect"><option value="normal">보통</option><option value="large">크게</option><option value="xlarge">아주 크게</option></select>
       <button class="btn-secondary" id="settingsBtn" type="button">현재 설정 음성 안내</button>
     </section>
 
@@ -214,7 +243,7 @@
       <h3>재생</h3>
       <label for="speedSelect">재생 속도</label>
       <select id="speedSelect"><option value="0.5">0.5배</option><option value="0.75">0.75배</option><option value="1" selected>1배</option><option value="1.25">1.25배</option><option value="1.5">1.5배</option><option value="2">2배</option></select>
-      <div class="button-row tight"><button class="btn-quiet" id="slowerBtn" type="button" disabled>속도 감소</button><button class="btn-quiet" id="fasterBtn" type="button" disabled>속도 증가</button></div>
+      <div class="button-row tight advanced"><button class="btn-quiet" id="slowerBtn" type="button" disabled>속도 감소</button><button class="btn-quiet" id="fasterBtn" type="button" disabled>속도 증가</button></div>
       <label for="masterVolumeSlider">전체 재생 음량 <span id="masterVolumeVal">80</span>%</label>
       <input type="range" id="masterVolumeSlider" min="0" max="1" step="0.05" value="0.8">
       <label for="waveSelect">소리 종류</label>
@@ -227,7 +256,7 @@
       </select>
     </section>
 
-    <section class="control-group">
+    <section class="control-group advanced">
       <h3>음높이와 음량 범위</h3>
       <label for="minFreqSlider">최소 음높이 <span id="minFreqVal">200</span>Hz</label>
       <input type="range" id="minFreqSlider" min="80" max="1000" step="10" value="200">
@@ -247,7 +276,7 @@
     </section>
   </aside>
   <div id="accessibleAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-  <p id="speechStatus" class="speech-status" role="status" aria-live="polite" aria-atomic="true"></p>
-  <script src="tts.js"></script><script src="navigator.js"></script><script src="app.js?v=20261023-summary"></script><script src="workspace.js?v=20261023-summary"></script>
+  <p id="speechStatus" class="speech-status" aria-hidden="true"></p>
+  <script src="tts.js"></script><script src="access.js?v=20261210"></script><script src="navigator.js"></script><script src="app.js?v=20261210-a11y"></script><script src="workspace.js?v=20261210-a11y"></script>
 </body>
 </html>

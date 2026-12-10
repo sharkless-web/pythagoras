@@ -220,7 +220,7 @@ def sonify_stock(request: StockSoundRequest):
 
 
 # Only public assets are exposed, never repository files or environment files.
-PUBLIC_FILES = {"index.html", "app.js", "navigator.js", "workspace.js", "tts.js", "style.css"}
+PUBLIC_FILES = {"index.html", "app.js", "navigator.js", "workspace.js", "tts.js", "access.js", "style.css"}
 @app.get("/")
 def home():
     return FileResponse(BASE_DIR / "index.html", headers={"Cache-Control": "no-cache"})
